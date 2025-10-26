@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Juego de Parejas — Patrones GoF</title>
+  <style>
+    :root{
+      --bg: #f6f8fb;
+      --card: #ffffff;
+      --muted: #6b7280;
+      --accent: #0ea5a4;
+      --accent-2: #7c3aed;
+      --glass: rgba(255,255,255,0.6);
+      --shadow: 0 6px 18px rgba(15,23,42,0.08);
+      --radius: 14px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(180deg,var(--bg),#ffffff);color:#0f172a;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:28px}
+    .app{width:100%;max-width:1100px}
+
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+    .brand{display:flex;gap:14px;align-items:center}
+    .logo{width:56px;height:56px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:flex;align-items:center;justify-content:center;color:white;font-weight:700;box-shadow:var(--shadow)}
+    h1{font-size:20px;margin:0}
+    p.lead{margin:0;color:var(--muted);font-size:13px}
+
+    .controls{display:flex;gap:10px;align-items:center}
+    .select, .btn{background:var(--card);border:1px solid rgba(15,23,42,0.06);padding:10px 14px;border-radius:10px;box-shadow:var(--shadow);cursor:pointer}
+    .select{display:flex;gap:8px;align-items:center}
+
+    .panel{display:flex;gap:14px;align-items:center}
+    .stats{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:13px}
+
+    main{background:transparent}
+    .grid{display:grid;gap:12px;margin-top:14px}
+    /* responsive grid: default 4 columns, adjust by width */
+    @media(min-width:1100px){ .grid{grid-template-columns:repeat(6,1fr)} }
+    @media(max-width:1099px){ .grid{grid-template-columns:repeat(5,1fr)} }
+    @media(max-width:880px){ .grid{grid-template-columns:repeat(4,1fr)} }
+    @media(max-width:640px){ .grid{grid-template-columns:repeat(3,1fr)} }
+    @media(max-width:420px){ .grid{grid-template-columns:repeat(2,1fr)} }
+
+    .card{background:linear-gradient(180deg,var(--card),#fbfdff);border-radius:12px;height:120px;display:flex;align-items:center;justify-content:center;position:relative;perspective:1000px;cursor:pointer;border:1px solid rgba(15,23,42,0.04)}
+    .inner{position:absolute;inset:6px;border-radius:10px;transform-style:preserve-3d;transition:transform 420ms cubic-bezier(.2,.9,.25,1);box-shadow:0 8px 18px rgba(2,6,23,0.06);}
+    .card.flipped .inner{transform:rotateY(180deg)}
+    .side{position:absolute;inset:0;backface-visibility:hidden;display:flex;align-items:center;justify-content:center;padding:12px;border-radius:10px}
+    .front{background:linear-gradient(180deg,#ffffff,#f8fbff);}
+    .back{background:linear-gradient(180deg,#fbfbff,#f3f7ff);transform:rotateY(180deg);}
+
+    .name{font-weight:700;text-align:center}
+    .desc{font-size:13px;color:var(--muted);text-align:center}
+
+    .hint{font-size:12px;color:var(--muted);margin-top:10px}
+
+    .footer{margin-top:16px;display:flex;justify-content:space-between;align-items:center}
+    .small{font-size:13px;color:var(--muted)}
+
+    .overlay{position:fixed;inset:0;background:rgba(2,6,23,0.04);display:flex;align-items:center;justify-content:center}
+    .modal{background:var(--card);padding:20px;border-radius:12px;box-shadow:var(--shadow);max-width:560px}
+
+    /* micro interactions */
+    .btn{transition:transform .12s ease} .btn:active{transform:scale(.98)}
+    .category-btn{padding:8px 12px;border-radius:10px;border:1px solid rgba(15,23,42,0.04);background:transparent}
+    .category-btn.active{background:linear-gradient(90deg,var(--accent),var(--accent-2));color:white;border:none}
+
+    .score-pill{background:rgba(14,165,164,0.09);padding:6px 10px;border-radius:999px;color:var(--accent);font-weight:600}
+
+    .finished{display:flex;gap:10px;align-items:center}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <div class="logo">GoF</div>
+        <div>
+          <h1>Juego de Parejas — Patrones GoF</h1>
+          <p class="lead">Empareja la <strong>descripción</strong> con el <strong>nombre</strong> del patrón. Elige categoría y diviértete.</p>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="panel">
+          <div id="categories" class="select" aria-label="Seleccionar categoría"></div>
+          <div class="select">
+            <label style="font-size:13px;color:var(--muted);margin-right:8px">Pares:</label>
+            <select id="pairCount" class="select" style="min-width:64px;border:none;background:transparent">
+              <option value="4">4</option>
+              <option value="6" selected>6</option>
+              <option value="8">8</option>
+              <option value="12">12</option>
+            </select>
+          </div>
+        </div>
+        <div class="stats">
+          <div class="score-pill" id="moves">Movimientos: 0</div>
+          <button id="restart" class="btn" title="Reiniciar">🔁</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <div id="grid" class="grid" aria-live="polite"></div>
+      <div class="footer">
+        <div class="small">Categorias: Creational, Structural, Behavioral (GoF)</div>
+        <div class="small">Tip: empareja una tarjeta con el nombre y otra con la explicación.</div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // ===== Datos: Patrones y descripciones (breves y didácticas) =====
+    const CATEGORIES = {
+      Creational: [
+        {id:'singleton', name:'Singleton', desc:'Garantiza una única instancia de una clase y un punto de acceso global.'},
+        {id:'factory-method', name:'Factory Method', desc:'Define un método para crear objetos, dejando a las subclases decidir la clase concreta.'},
+        {id:'abstract-factory', name:'Abstract Factory', desc:'Provee una interfaz para crear familias de objetos relacionados sin especificar sus clases concretas.'},
+        {id:'builder', name:'Builder', desc:'Separa la construcción de un objeto complejo de su representación para crear diferentes variantes.'},
+        {id:'prototype', name:'Prototype', desc:'Crea objetos copiando una instancia modelo (clonación) en lugar de instanciarlos desde cero.'}
+      ],
+      Structural: [
+        {id:'adapter', name:'Adapter', desc:'Permite que interfaces incompatibles trabajen juntas ajustando la interfaz de una clase a otra.'},
+        {id:'bridge', name:'Bridge', desc:'Desacopla una abstracción de su implementación para que ambas puedan variar independientemente.'},
+        {id:'composite', name:'Composite', desc:'Compone objetos en estructuras de árbol para tratar objetos individuales y compuestos de forma uniforme.'},
+        {id:'decorator', name:'Decorator', desc:'Añade responsabilidades adicionales a un objeto dinámicamente sin modificar su código.'},
+        {id:'facade', name:'Facade', desc:'Provee una interfaz simplificada a un conjunto de interfaces de un subsistema complejo.'},
+        {id:'proxy', name:'Proxy', desc:'Controla el acceso a un objeto, pudiendo añadir lógica antes o después de delegar.'}
+      ],
+      Behavioral: [
+        {id:'observer', name:'Observer', desc:'Define una dependencia uno-a-muchos para que cuando un objeto cambie, otros sean notificados automáticamente.'},
+        {id:'strategy', name:'Strategy', desc:'Encapsula algoritmos intercambiables y los hace intercambiables en tiempo de ejecución.'},
+        {id:'command', name:'Command', desc:'Encapsula una petición como un objeto, permitiendo parametrizar y almacenar operaciones.'},
+        {id:'iterator', name:'Iterator', desc:'Proporciona una forma de acceder secuencialmente a los elementos de una colección sin exponer su representación.'},
+        {id:'state', name:'State', desc:'Permite a un objeto cambiar su comportamiento cuando cambia su estado interno.'},
+        {id:'template-method', name:'Template Method', desc:'Define el esqueleto de un algoritmo en una operación, dejando pasos concretos a subclases.'}
+      ]
+    };
+    CATEGORIES.Todos = [...CATEGORIES.Creational, ...CATEGORIES.Structural, ...CATEGORIES.Behavioral];
+
+    // ===== Estado del juego =====
+    let activeCategory = 'Creational';
+    let pairCount = 6;
+    let deck = [];
+    let firstCard = null;
+    let secondCard = null;
+    let lock = false;
+    let moves = 0;
+    let matches = 0;
+
+    const grid = document.getElementById('grid');
+    const categoriesEl = document.getElementById('categories');
+    const movesEl = document.getElementById('moves');
+    const pairCountEl = document.getElementById('pairCount');
+    const restartBtn = document.getElementById('restart');
+
+    // ===== UI: crear botones de categoria =====
+    function renderCategoryButtons(){
+      categoriesEl.innerHTML = '';
+      Object.keys(CATEGORIES).forEach(cat=>{
+        const btn = document.createElement('button');
+        btn.className = 'category-btn';
+        if(cat === activeCategory) btn.classList.add('active');
+        btn.textContent = cat;
+        btn.onclick = ()=>{ activeCategory = cat; document.querySelectorAll('.category-btn').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); startGame(); };
+        categoriesEl.appendChild(btn);
+      });
+    }
+
+    // ===== Baraja =====
+    function buildDeck(){
+      const pool = [...CATEGORIES[activeCategory]]; // copiar
+      // take random 'pairCount' distinct patterns from pool
+      shuffleArray(pool);
+      const selected = pool.slice(0, Math.min(pairCount, pool.length));
+      const cards = [];
+      selected.forEach(p => {
+        cards.push({uid:genUID(), pid:p.id, type:'name', label:p.name});
+        cards.push({uid:genUID(), pid:p.id, type:'desc', label:p.desc});
+      });
+      shuffleArray(cards);
+      return cards;
+    }
+
+    function startGame(){
+      pairCount = parseInt(pairCountEl.value,10);
+      deck = buildDeck();
+      firstCard = null; secondCard = null; lock=false; moves=0; matches=0;
+      movesEl.textContent = `Movimientos: ${moves}`;
+      renderGrid();
+    }
+
+    function renderGrid(){
+      grid.innerHTML = '';
+      deck.forEach(card=>{
+        const el = document.createElement('div');
+        el.className = 'card';
+        el.dataset.uid = card.uid;
+        el.dataset.pid = card.pid;
+        el.dataset.type = card.type;
+        el.innerHTML = `
+          <div class="inner">
+            <div class="side front"> <div class="name">${escapeHtml(card.type==='name'?card.label: 'Descripción')}</div> </div>
+            <div class="side back"> <div class="desc">${escapeHtml(card.type==='desc'?card.label: card.label)}</div> </div>
+          </div>
+        `;
+        el.addEventListener('click', ()=>onCardClick(el, card));
+        grid.appendChild(el);
+      });
+    }
+
+    // ===== Lógica de juego =====
+    function onCardClick(el, card){
+      if(lock) return;
+      if(el.classList.contains('matched')) return;
+      if(el === firstCard?.el) return;
+
+      // flip visual
+      el.classList.add('flipped');
+
+      if(!firstCard){
+        firstCard = {el, card};
+        return;
+      }
+
+      secondCard = {el, card};
+      lock = true;
+      moves++;
+      movesEl.textContent = `Movimientos: ${moves}`;
+
+      // check match: same pid and different type (name vs desc)
+      if(firstCard.card.pid === secondCard.card.pid && firstCard.card.type !== secondCard.card.type){
+        // match!
+        setTimeout(()=>{
+          firstCard.el.classList.add('matched');
+          secondCard.el.classList.add('matched');
+          firstCard.el.style.pointerEvents = 'none';
+          secondCard.el.style.pointerEvents = 'none';
+          matches++;
+          resetTurn();
+          if(matches === deck.length/2) showFinished();
+        }, 450);
+      } else {
+        // not a match -> flip back
+        setTimeout(()=>{
+          firstCard.el.classList.remove('flipped');
+          secondCard.el.classList.remove('flipped');
+          resetTurn();
+        }, 900);
+      }
+    }
+
+    function resetTurn(){ firstCard = null; secondCard = null; lock=false; }
+
+    function showFinished(){
+      const modal = document.createElement('div');
+      modal.className = 'overlay';
+      modal.innerHTML = `
+        <div class="modal">
+          <h3>¡Excelente! 🎉</h3>
+          <p>Completaste el juego con <strong>${moves}</strong> movimientos.</p>
+          <div style="display:flex;gap:10px;margin-top:10px">
+            <button id="playAgain" class="btn">Jugar otra vez</button>
+            <button id="close" class="btn">Cerrar</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+      document.getElementById('playAgain').onclick = ()=>{ document.body.removeChild(modal); startGame(); };
+      document.getElementById('close').onclick = ()=>{ document.body.removeChild(modal); };
+    }
+
+    // ===== Utilidades =====
+    function shuffleArray(a){
+      for(let i=a.length-1;i>0;i--){
+        const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];
+      }
+      return a;
+    }
+    function genUID(){ return Math.random().toString(36).slice(2,9); }
+    function escapeHtml(s){ return s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
+
+    // ===== Eventos UI =====
+    pairCountEl.addEventListener('change', ()=> startGame());
+    restartBtn.addEventListener('click', ()=> startGame());
+
+    // ===== Inicialización =====
+    renderCategoryButtons();
+    startGame();
+  </script>
+</body>
+</html>
